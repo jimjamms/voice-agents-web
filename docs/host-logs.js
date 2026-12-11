@@ -114,34 +114,42 @@
         if (index === 4) cell.title = 'Time the server confirmed the Google Form submission, shown in your local time zone. Google Forms may have an earlier timestamp if delivery was delayed.';
         if (!index) {
           cell.className = 'user-id';
-          const wrap = document.createElement('div'), name = document.createElement('span'), remove = document.createElement('button');
-          wrap.className = 'user-name-actions'; name.className = 'user-name'; name.textContent = String(value);
-          remove.type = 'button'; remove.className = 'user-delete-button'; remove.textContent = 'Clear data';
-          remove.disabled = deleting; remove.setAttribute('aria-label', `Delete selected data for ${user.nameId}`);
-          remove.addEventListener('click', () => { void deleteUser(user.nameId); }); rowActionButtons.push(remove);
-          const deleteId = document.createElement('button');
-          deleteId.type = 'button'; deleteId.className = 'user-delete-button'; deleteId.textContent = 'Delete ID';
-          deleteId.disabled = deleting; deleteId.setAttribute('aria-label', `Delete Name ID and all saved data for ${user.nameId}`);
-          deleteId.addEventListener('click', () => { void deleteUser(user.nameId, true); }); rowActionButtons.push(deleteId);
-          wrap.append(name, remove, deleteId); cell.append(wrap);
+          const name = document.createElement('span');
+          name.className = 'user-name'; name.textContent = String(value); cell.append(name);
         } else cell.textContent = String(value);
         row.append(cell);
       });
       const actions = document.createElement('td'), use = document.createElement('button');
-      use.type = 'button'; use.className = 'user-use'; use.textContent = 'Use ID'; use.setAttribute('aria-label', `Use ${user.nameId} for export`);
+      use.type = 'button'; use.className = 'user-use'; use.textContent = 'Use for export'; use.setAttribute('aria-label', `Use ${user.nameId} for export`);
       use.addEventListener('click', () => {
         document.querySelector('#log-speaker').value = user.nameId;
+        const tools = document.querySelector('#host-tools'); if (tools) tools.open = true;
+        document.querySelector('#log-speaker').focus();
         userStatus.textContent = `Selected ${user.nameId}. The export name filter is filled.`;
       });
-      const memory = document.createElement('button'); memory.type = 'button'; memory.className = 'user-use'; memory.textContent = 'Memories';
+      const memory = document.createElement('button'); memory.type = 'button'; memory.className = 'user-use'; memory.textContent = 'Download memories';
       memory.setAttribute('aria-label', `Download memories for ${user.nameId}`);
       memory.addEventListener('click', () => { void downloadMemories(user.nameId); });
       const metrics = document.createElement('button'); metrics.type = 'button'; metrics.className = 'user-use'; metrics.textContent = 'Metrics';
       metrics.setAttribute('aria-label', `View metrics for ${user.nameId}`);
       metrics.addEventListener('click', () => { void window.openUserMetrics?.(user.nameId); });
-      rowActionButtons.push(use, memory, metrics);
+      const remove = document.createElement('button');
+      remove.type = 'button'; remove.className = 'user-delete-button'; remove.textContent = 'Clear data';
+      remove.setAttribute('aria-label', `Clear selected data for ${user.nameId}`);
+      remove.addEventListener('click', () => { void deleteUser(user.nameId); });
+      const deleteId = document.createElement('button');
+      deleteId.type = 'button'; deleteId.className = 'user-delete-button'; deleteId.textContent = 'Delete ID';
+      deleteId.setAttribute('aria-label', `Delete Name ID and saved data for ${user.nameId}`);
+      deleteId.addEventListener('click', () => { void deleteUser(user.nameId, true); });
+      rowActionButtons.push(use, memory, metrics, remove, deleteId);
+      const menu = document.createElement('details'), summary = document.createElement('summary');
+      menu.className = 'row-menu'; summary.textContent = 'More';
+      summary.setAttribute('aria-label', `More actions for ${user.nameId}`);
+      const items = document.createElement('div'); items.className = 'row-menu-items';
+      items.append(use, memory, remove, deleteId); menu.append(summary, items);
+      const controls = document.createElement('div'); controls.className = 'row-actions'; controls.append(metrics, menu);
       actions.setAttribute('data-label', 'Actions');
-      actions.className = 'user-downloads'; actions.append(use, memory, metrics); row.append(actions); userRows.append(row);
+      actions.className = 'user-downloads'; actions.append(controls); row.append(actions); userRows.append(row);
     }
   }
   async function loadUsers(append = false) {

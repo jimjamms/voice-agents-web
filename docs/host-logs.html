@@ -3,160 +3,56 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#f4f1e9">
-  <title>Chat logs · Sage & Astra</title>
+  <meta name="theme-color" content="#f6f7f4">
+  <title>Study dashboard · Sage &amp; Astra</title>
   <script src="config.js" defer></script>
   <script src="memory-comparison.js?v=compact-metrics-7" defer></script>
   <script src="host-metrics.js?v=opportunity-evidence-13" defer></script>
-  <script src="host-logs.js?v=survey-dates-v24" defer></script>
-  <style>
-    @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap');
-    :root{font-family:'DM Sans',sans-serif;color:#294b3b;background:#f4f1e9;font-synthesis:none}
-    *{box-sizing:border-box}body{margin:0;min-width:320px;min-height:100svh}button,input{font:inherit}a{color:inherit}
-    .scene-background{position:fixed;inset:0;z-index:-1;overflow:hidden;background:#e4ede2;pointer-events:none}
-    .journey-art{position:absolute;bottom:0;width:100%;height:65vh;object-fit:cover;opacity:.85}
-    .scene-wash{position:absolute;inset:0;background:linear-gradient(180deg,#f4f1e9 0%,#f4f1e9e8 34%,#f4f1e977 76%,#f4f1e938)}
-    .shell{max-width:1100px;margin:auto;padding:0 32px}
-    .topbar{height:88px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #cbd4c4;gap:16px}
-    .brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-size:12px;font-weight:800;letter-spacing:.1em}
-    .brand svg{width:25px;height:25px;color:#52755a}.back{font-size:12px;color:#61765f;text-decoration:none}.back:hover{text-decoration:underline}
-    main{padding:64px 0 80px}.intro{margin-bottom:27px}.eyebrow{font-size:10px;font-weight:800;letter-spacing:.2em;color:#94603c;margin:0 0 14px}
-    h1{font:800 clamp(32px,5vw,48px)/1.15 Manrope,sans-serif;letter-spacing:-.05em;margin:0 0 12px}.intro p:last-child{font-size:14px;line-height:1.7;color:#657361;margin:0}
-    .host-card{display:grid;grid-template-columns:.8fr 1.2fr;max-width:930px;background:#fffaf1;border:1px solid #cad4bf;border-radius:20px;overflow:hidden;box-shadow:0 20px 55px #294d401a}
-    .archive{background:linear-gradient(145deg,#e5efdb,#cfdfc6);padding:38px 32px;display:flex;flex-direction:column;justify-content:space-between;gap:40px;border-right:1px solid #c3d2b8}
-    .archive svg{width:100%;max-width:230px;margin:0 auto;display:block}.archive h2{font:800 22px Manrope,sans-serif;letter-spacing:-.04em;margin:0 0 10px}.archive p{font-size:12px;line-height:1.8;color:#5c7356;margin:0}.archive-tag{display:inline-block;font-size:9px;font-weight:700;letter-spacing:.16em;margin-bottom:12px;color:#66805e}
-    .export-panel{padding:38px}.export-panel h2{font:800 20px Manrope,sans-serif;letter-spacing:-.03em;margin:0 0 6px}.export-panel>p{font-size:12px;line-height:1.7;color:#74816b;margin:0 0 25px}
-    label{display:block;font-size:12px;font-weight:700;margin:0 0 9px}label span{font-weight:400;color:#7a856f;font-size:11px}.field{margin-bottom:21px}
-    input{width:100%;min-height:48px;padding:12px 14px;border:1px solid #cdd7c1;border-radius:9px;color:#294b3b;background:#fffdf8;transition:border-color .15s,box-shadow .15s}input::placeholder{color:#889080;opacity:1}
-    input:focus{outline:none;border-color:#63815a;box-shadow:0 0 0 3px #63815a20}.field small{display:block;font-size:10px;line-height:1.6;color:#7a856f;margin-top:8px}
-    button{display:flex;align-items:center;justify-content:space-between;width:100%;padding:15px 18px;border:1px solid #d9ae81;border-radius:9px;background:#e7b98b;color:#493324;font-size:12px;font-weight:700;cursor:pointer;transition:background .15s}button:hover{background:#dca674}button:disabled{opacity:.65;cursor:wait}
-    button:focus-visible,a:focus-visible{outline:3px solid #94603c;outline-offset:4px}#export-status{font-size:11px;line-height:1.7;color:#62745b;overflow-wrap:anywhere;margin:18px 0 0;min-height:38px;padding:11px 13px;border:1px solid #dce3d1;border-radius:9px;background:#f1f5e9}
-    footer{display:flex;justify-content:space-between;gap:12px;border-top:1px solid #bccdbb;padding:22px 0;font-size:10px;color:#5c7356}
-    @media(max-width:650px){.shell{padding:0 20px}.topbar{height:72px}.brand{font-size:10px}.back{font-size:11px}main{padding:35px 0 45px}.host-card{grid-template-columns:1fr}.archive{padding:22px 25px;border-right:0;border-bottom:1px solid #c3d2b8;gap:0}.archive svg{display:none}.archive h2{font-size:18px}.archive-tag{margin-bottom:7px}.export-panel{padding:25px}.journey-art{width:165%;left:-32.5%;height:55vh}footer{flex-wrap:wrap}}
-    @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-/* Matching scenery at the original background brightness. */
-.scene-background{filter:brightness(.9);background:#e4ede2}
-.scene-background .journey-art{position:absolute;bottom:0;left:0;width:100%;height:clamp(380px,48vw,740px);opacity:1}
-.scene-background .scene-wash{background:linear-gradient(180deg,#f4f1e9 0%,#f4f1e9ee 20%,#f4f1e980 46%,#f4f1e928 76%,#f4f1e938 100%)}
-@media(max-width:600px){.scene-background .journey-art{height:390px;width:165%;left:-32.5%}.scene-background .scene-wash{background:linear-gradient(180deg,#f4f1e9 0%,#f4f1e9e8 23%,#f4f1e966 65%,#f4f1e93d 100%)}}
-/* Restore the original planning site's header and footer. */
-.topbar{height:85px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #bccdbb;font-size:10px;letter-spacing:.16em;gap:12px}
-.brand{font-weight:800;display:flex;align-items:center;gap:12px;font-size:inherit;letter-spacing:inherit}
-.brand-mark{color:#275d52;display:flex}.brand svg{width:24px;height:24px;color:#275d52}
-footer{border-top:1px solid #bccdbb;padding:23px 0 28px;display:flex;justify-content:space-between;font-size:9px;letter-spacing:.12em;color:#516a5a}
-@media(max-width:600px){.topbar{height:68px}}
-
-.delete-options{display:flex;flex-wrap:wrap;gap:18px;border:0;padding:0;margin:0 0 20px}
-    .delete-options legend{font-size:12px;font-weight:700;margin-bottom:12px}.delete-options label{display:flex;align-items:center;gap:8px;margin:0;font-weight:500}
-    .delete-options input{width:16px;min-height:16px;height:16px;padding:0;accent-color:#94603c}
-    #delete-status{margin:16px 0 0;overflow-wrap:anywhere}
-/* Center host panels with matching page gutters. */
-.shell{width:100%;max-width:1240px;margin-inline:auto;padding-inline:clamp(20px,4vw,48px)}
-.topbar,footer{width:100%;max-width:1120px;margin-inline:auto}
-.intro{width:100%;max-width:930px;margin-inline:auto}
-.host-card{width:100%;margin-inline:auto;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}
-.archive,.export-panel{min-width:0}
-@media(max-width:650px){.host-card{grid-template-columns:minmax(0,1fr)}}
-
-.users-card{width:100%;max-width:930px;margin:24px auto 0;padding:28px 32px;background:#fffaf1;border:1px solid #cad4bf;border-radius:16px;box-shadow:0 10px 30px #294d400b}
-.users-card h2{font:800 20px Manrope,sans-serif;letter-spacing:-.03em;margin:0 0 10px}
-.users-card>p{font-size:12px;line-height:1.7;color:#657361;margin:0}
-.users-toolbar{display:flex;gap:14px;align-items:flex-end;margin:20px 0}
-.users-toolbar .field{flex:1;margin:0;min-width:0}
-#load-users{width:auto;min-width:150px;min-height:48px;justify-content:center}
-.users-table-wrap{overflow:auto;border:1px solid #d8dfce;border-radius:10px;background:#fffdf8}
-.users-table{border-collapse:collapse;width:100%;min-width:590px;text-align:left;font-size:12px}
-.users-table th{font-size:10px;letter-spacing:.04em;color:#60745d;background:#edf3e6;padding:12px}
-.users-table td{padding:12px;border-top:1px solid #e5e9dd;vertical-align:middle}
-.users-table .user-id{font-weight:700;overflow-wrap:anywhere;max-width:230px}
-.users-table .user-use{width:auto;padding:8px 11px;border-color:#b5ccb0;background:#e0ebd9;color:#355941;white-space:nowrap}
-.users-table .user-use:hover{background:#cedfc4}
-#users-status{margin-top:12px;font-size:11px;color:#62745b}
-#users-more{max-width:220px;margin:12px auto 0;justify-content:center}
-@media(max-width:650px){.users-card{padding:25px}.users-toolbar{flex-direction:column;align-items:stretch}#load-users{width:100%}}
-
-.user-name-actions{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.user-name{min-width:0;overflow-wrap:anywhere}
-.user-name-actions{flex-wrap:wrap;gap:6px}
-.users-table .user-delete-button{width:auto;flex-shrink:0;padding:7px 10px;background:#f1ded0;border-color:#d8b49a;color:#804b33;font-size:11px;white-space:nowrap}
-.users-table .user-delete-button:hover{background:#e9cbb7}
-.users-delete-options{padding:14px 16px;border:1px solid #ddcabc;border-radius:9px;background:#fff8ef;font-size:12px}
-.users-delete-options legend{padding:0 5px}
-
-.export-actions{display:grid;gap:10px}
-#export-memories{background:#e0ebd9;border-color:#b5ccb0;color:#355941}
-#export-memories:hover{background:#cedfc4}
-.user-downloads>button+button{margin-top:6px}
-  </style>
-  <link rel="stylesheet" href="mobile.css?v=1">
+  <script src="host-logs.js?v=clean-host-v25" defer></script>
   <link rel="stylesheet" href="host-metrics.css?v=matched-close-7">
+  <link rel="stylesheet" href="host-clean.css?v=25">
 </head>
 <body>
-<div class="scene-background" aria-hidden="true"><svg class="journey-art" preserveAspectRatio="xMidYMax slice" viewBox="0 0 1120 260" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
-<defs><linearGradient id="journey-sky" x2="0" y2="1"><stop stop-color="#dfeee5"/><stop offset="1" stop-color="#f7ead0"/></linearGradient><linearGradient id="journey-sea" x2="0" y2="1"><stop stop-color="#9cc8bb"/><stop offset="1" stop-color="#548d7e"/></linearGradient></defs>
-<rect width="1120" height="260" rx="0" fill="url(#journey-sky)"/>
-<circle cx="853" cy="76" r="37" fill="#e6b66e"/><circle cx="853" cy="76" r="48" fill="none" stroke="#e6b66e" opacity=".3"/>
-<g fill="#fffdf3" opacity=".85"><path d="M47 56h96a17 17 0 0 0-18-16 26 26 0 0 0-49-2 20 20 0 0 0-29 18Z"/><path d="M362 42h81a13 13 0 0 0-16-12 22 22 0 0 0-42-2 16 16 0 0 0-23 14Z"/><path d="M954 48h114a17 17 0 0 0-22-16 28 28 0 0 0-52-4 20 20 0 0 0-40 20Z"/></g>
-<path d="m0 188 102-100 78 77 85-139 137 164 79-97 115 121v46H0Z" fill="#9daf95"/>
-<path d="m190 147 75-121 100 120-66-33-27 19-32-24Z" fill="#f5f3e5"/>
-<path d="m27 260 171-115 108 99 87-128 151 144Z" fill="#608a73"/>
-<path d="m319 224 74-108 74 89-46-22-26 14-19-28Z" fill="#dae5cc"/>
-<path d="M0 225q129-53 265 0t273-1q105-43 194-12l388-43v91H0Z" fill="#bfd0a5"/>
-<path d="M451 260q140-77 299-102t370-9v111Z" fill="url(#journey-sea)"/>
-<path d="M0 244q109-41 221-9t246-10q114-39 186-45l-61 27q-98 14-148 53H0Z" fill="#e9d4a8"/>
-<path d="M455 250q94-40 190-43M637 231q131-53 282-45M818 239q97-31 220-31" fill="none" stroke="#dce9d5" stroke-width="2" opacity=".65"/>
-<path d="M911 193q25-22 62-20t70 19q-39 10-77 8Z" fill="#eddbb3"/>
-<g fill="none" stroke="#426d54" stroke-width="3" stroke-linecap="round"><path d="m974 185 4-42"/><path d="M977 147q-16-18-32-8m32 8q19-20 37-10m-37 10q-22-1-28 14m28-14q19-3 28 12"/></g>
-<g fill="#365f4b"><path d="m40 218 10-29 10 29h-7v16h-6v-16Z"/><path d="m75 220 13-40 13 40h-10v17h-6v-17Z"/><path d="m124 215 10-30 10 30h-7v18h-6v-18Z"/></g>
-<g transform="translate(703 170)"><path d="M0 39h31L20 1Z" fill="#fff8e7"/><path d="M24 39h17L24 15Z" fill="#d2aa79"/><path d="M-5 44h51l-12 11H5Z" fill="#355e50"/></g>
-<path d="M150 91C190 55 347 54 463 86S645 112 667 57c11-28-25-29-31-9-7 24 31 44 85 37l40-12" fill="none" stroke="#6a8c76" stroke-width="2" stroke-dasharray="5 7" opacity=".8"/>
-<g transform="translate(770 70) rotate(-16)"><path d="m-20 1 37-12-10 24-7-10-20-2Z" fill="#fffdf2" stroke="#365c4e" stroke-width="1.5"/><path d="m0 3 17-14" fill="none" stroke="#365c4e" stroke-width="1.5"/></g>
-<g transform="translate(536 51)"><circle r="17" fill="#fffdf2" stroke="#b7c7b1"/><path d="m-6 6 3-10 9-3-3 10Z" fill="#57816b"/></g>
-</svg><div class="scene-wash"></div></div>
   <div class="shell">
-    <header class="topbar"><div class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m21 3-7 18-4-7-7-4 18-7Z"/><path d="m10 14 6-6"/></svg></span> Travel AIgents</div></header>
+    <header class="topbar"><span class="brand">Travel AIgents <span class="brand-divider">/</span> <span class="host-label">Host</span></span><a class="back" href="index.html">Open study ↗</a></header>
     <main>
-      <div class="intro"><p class="eyebrow">HOST DESK</p><h1>Users &amp; metrics</h1></div>
-      <section class="host-card" aria-label="Download chats and agent memories">
-        <aside class="archive">
-          <svg viewBox="0 0 240 190" fill="none" aria-hidden="true">
-            <circle cx="186" cy="40" r="23" fill="#e7b98b"/><path d="m12 145 48-60 30 36 42-71 89 95" fill="#b3c9a4"/><path d="m100 104 32-54 33 54-21-10-12 11-10-15Z" fill="#f9f6e9"/>
-            <rect x="43" y="36" width="112" height="131" rx="10" transform="rotate(-8 43 36)" fill="#adc399"/>
-            <rect x="62" y="27" width="112" height="139" rx="10" fill="#fffaf0" stroke="#8ba17a" stroke-width="1.5"/>
-            <path d="M83 57h56M83 70h70M83 118h70M83 131h50" stroke="#c8d2b7" stroke-width="3" stroke-linecap="round"/>
-            <path d="M84 93h18l9-13 14 21 12-10h16" stroke="#779268" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-            <circle cx="163" cy="147" r="27" fill="#e7b98b" stroke="#fffaf0" stroke-width="4"/><path d="M163 135v23m-8-8 8 8 8-8" stroke="#69482f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-          <div><h2>Trip archive</h2></div>
-        </aside>
-        <div class="export-panel">
-          <h2>Saved data</h2>
-          <form id="log-export">
-            <div class="field"><label for="host-key">Private host key</label><input id="host-key" type="password" autocomplete="off" placeholder="Enter your host key" required></div>
-            <div class="field"><label for="log-speaker">Name ID <span>optional</span></label><input id="log-speaker" type="text" maxlength="40" placeholder="Leave blank for everyone"></div>
-            <div class="export-actions"><button id="export-logs" type="submit"><span>Download chat logs</span><span aria-hidden="true">↓</span></button><button id="export-memories" type="button"><span>Download memories</span><span aria-hidden="true">↓</span></button></div>
-          </form>
-          <p id="export-status" role="status" aria-live="polite">Key stays until refresh. It isn’t saved.</p>
-        </div>
+      <div class="intro"><p class="eyebrow">SAGE &amp; ASTRA</p><h1>Study dashboard</h1><p>Review participants, survey submissions, and conversation data.</p></div>
+      <section class="access-panel" aria-label="Host access">
+        <div class="field"><label for="host-key">Private host key</label><input id="host-key" form="log-export" type="password" autocomplete="off" placeholder="Enter your host key" required aria-describedby="key-help"></div>
+        <p id="key-help">Used for host actions. Kept only until you refresh.</p>
       </section>
-
       <section class="users-card" aria-labelledby="users-heading">
-        <div class="users-heading-row"><h2 id="users-heading">Saved users</h2><button id="compare-memory" type="button">Compare memory groups</button></div>
-        
+        <div class="users-heading-row"><h2 id="users-heading">Participants</h2><span class="section-note">Load or refresh to see the latest data.</span></div>
         <form id="user-list-form" class="users-toolbar">
-          <div class="field"><label for="user-search">Search Name IDs <span>optional</span></label><input id="user-search" type="search" maxlength="40" placeholder="Leave blank for everyone" autocomplete="off"></div>
-          <button id="load-users" type="submit">Load users ↻</button>
+          <div class="field"><label class="sr-only" for="user-search">Search Name IDs</label><input id="user-search" type="search" maxlength="40" placeholder="Search Name IDs" autocomplete="off"></div>
+          <button id="load-users" class="primary" type="submit">Load participants</button>
         </form>
-        <fieldset class="delete-options users-delete-options"><legend>Delete options</legend><label><input id="delete-trip" type="checkbox" checked>Memories and trip notes</label><label><input id="delete-logs" type="checkbox" checked>Chat logs</label></fieldset>
-        <div class="users-table-wrap" tabindex="0" role="region" aria-label="Saved user list">
-          <table class="users-table" role="table"><thead><tr><th scope="col">Name ID</th><th scope="col">Turns</th><th scope="col">Switches</th><th scope="col">Trip</th><th scope="col">Survey submitted</th><th scope="col">Actions</th></tr></thead>
-          <tbody id="users-rows"><tr><td colspan="6">Enter your host key above, then load users.</td></tr></tbody></table>
+        <div class="users-table-wrap" tabindex="0" role="region" aria-label="Participant list">
+          <table class="users-table"><thead><tr><th scope="col">Name ID</th><th scope="col">Turns</th><th scope="col">Switches</th><th scope="col">Trip</th><th scope="col">Survey submitted</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+          <tbody id="users-rows"><tr><td colspan="6">Enter your host key, then load participants.</td></tr></tbody></table>
         </div>
-        <p id="users-status" role="status" aria-live="polite"></p>
-        <button id="users-more" type="button" hidden>Load more users</button>
-
+        <div class="list-footer"><p id="users-status" role="status"></p><button id="users-more" type="button" hidden>Load more</button></div>
         <p id="delete-status" role="status" aria-live="polite"></p>
       </section>
+      <details id="host-tools" class="tools-panel">
+        <summary>Exports &amp; data options <span>Downloads, group comparison, and clearing data</span></summary>
+        <div class="tools-grid">
+          <section class="tool-section" aria-labelledby="downloads-heading">
+            <h2 id="downloads-heading">Download data</h2>
+            <form id="log-export">
+              <div class="field"><label for="log-speaker">Name ID <span>optional</span></label><input id="log-speaker" type="text" maxlength="40" placeholder="Leave blank for all participants"></div>
+              <div class="export-actions"><button id="export-logs" type="submit">Chat logs ↓</button><button id="export-memories" type="button">Memories ↓</button></div>
+            </form>
+            <p id="export-status" role="status" aria-live="polite"></p>
+          </section>
+          <section class="tool-section" aria-labelledby="management-heading">
+            <h2 id="management-heading">Review &amp; manage</h2>
+            <button id="compare-memory" type="button">Compare memory groups</button>
+            <fieldset class="delete-options users-delete-options"><legend>Data to clear with “Clear data”</legend><label><input id="delete-trip" type="checkbox" checked>Memories and trip notes</label><label><input id="delete-logs" type="checkbox" checked>Chat logs</label></fieldset>
+            <p class="tool-help">Each participant’s More menu includes Clear data and Delete ID. You’ll confirm the scope before anything is deleted.</p>
+          </section>
+        </div>
+      </details>
       <dialog id="metrics-dialog" aria-labelledby="metrics-heading">
         <div class="metrics-header"><div><p class="eyebrow">USER METRICS</p><h2 id="metrics-heading">Trip metrics</h2></div><button id="close-metrics" type="button" aria-label="Close metrics">×</button></div>
         <div class="metrics-actions"><button id="analyze-metrics" type="button">Analyze this session</button><button id="download-metrics" type="button">Download metrics</button></div>
@@ -164,10 +60,10 @@ footer{border-top:1px solid #bccdbb;padding:23px 0 28px;display:flex;justify-con
         <div class="session-picker" id="analysis-history-picker" hidden><label for="analysis-history">Saved analysis</label><select id="analysis-history"><option value="">Current saved result</option></select></div>
         <p id="metrics-status" role="status" aria-live="polite"></p><p id="metrics-coverage"></p>
         <h3>Problems to review</h3><div id="metrics-problems" class="metrics-problems" aria-live="polite"></div>
-        <h3>Repeated interactions</h3><div id="repeat-interaction-metrics" class="metrics-grid"></div>
-        <h3>Cross-agent memory</h3><div id="interaction-metrics" class="metrics-grid"></div>
-        <h3>Conversation measures</h3><div id="objective-metrics" class="metrics-grid"></div>
-        <h3>Behavior &amp; self-report</h3><div id="subjective-metrics" class="metrics-grid"></div>
+        <details class="analysis-section"><summary>Repeated interactions</summary><div id="repeat-interaction-metrics" class="metrics-grid"></div></details>
+        <details class="analysis-section"><summary>Cross-agent memory</summary><div id="interaction-metrics" class="metrics-grid"></div></details>
+        <details class="analysis-section"><summary>Conversation measures</summary><div id="objective-metrics" class="metrics-grid"></div></details>
+        <details class="analysis-section"><summary>Behavior &amp; self-report</summary><div id="subjective-metrics" class="metrics-grid"></div></details>
         <details class="metric-evidence"><summary>Evidence &amp; definitions</summary><div id="metrics-evidence"></div></details>
       </dialog>
       <dialog id="comparison-dialog" aria-labelledby="comparison-heading">
@@ -185,6 +81,7 @@ footer{border-top:1px solid #bccdbb;padding:23px 0 28px;display:flex;justify-con
         <details class="metric-evidence"><summary>Sessions &amp; coverage</summary><div id="comparison-sessions"></div></details>
       </dialog>
     </main>
+    <footer>Sage &amp; Astra · Study administration</footer>
   </div>
 </body>
 </html>
