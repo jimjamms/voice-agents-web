@@ -73,12 +73,13 @@
     if (!key || !base) { deleteStatus.textContent = 'Enter your private host key above to delete data.'; keyInput.focus(); return; }
     if (!trip && !logs) { deleteStatus.textContent = 'Select the data to delete above the list.'; return; }
     const scope = [trip && 'memories and trip notes', logs && 'chat logs'].filter(Boolean).join(' and ');
-    if (!window.confirm(`Permanently ${removeId ? "delete this Name ID and all saved data" : "delete " + scope} for "${name}"? The saved data cannot be recovered. This ID can be reused for a fresh trip.`)) return;
+    if (!window.confirm(`Permanently ${removeId ? "delete this Name ID, its trip, chat logs, assignment and saved analyses" : "delete " + scope} for "${name}"? The saved data cannot be recovered. This ID can be reused for a fresh trip. Google Form responses and survey submission status are unchanged.`)) return;
     deleting = true; setHostBusy(true); deleteStatus.textContent = `Deleting data for ${name}…`;
     try {
       const response = await fetch(`${base.replace(/\/$/, '')}/logs/delete`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` }, body: JSON.stringify({ name, confirm: name, trip, logs, ...(removeId ? { remove_id: true } : {}) }) });
       const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Could not delete data.');
-      deleteStatus.textContent = `Deleted ${data.profilesDeleted} saved trip profile(s) and ${data.turnsDeleted} log record(s) for ${name}. This Name ID can be reused.`;
+      if (removeId && data.idRemoved !== true) throw new Error('The Worker still uses the old Delete ID behavior. Deploy the host deletion update, then try again.');
+      deleteStatus.textContent = removeId ? `Deleted Name ID ${name}, its trip, chat logs, assignment and saved analyses. This ID can be reused. Google Form responses are unchanged.` : `Deleted ${data.profilesDeleted} saved trip profile(s) and ${data.turnsDeleted} log record(s) for ${name}. This Name ID can be reused.`;
       const listed = users.find(user => user.nameId === name);
       if (listed) {
         if (trip) { listed.tripStatus = 'Trip reset'; listed.lastSaved = new Date().toISOString(); }

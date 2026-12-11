@@ -62,7 +62,7 @@ export async function profileRequest(request, env, cors) {
     }
     if (data.action !== 'save' || !Number.isSafeInteger(data.version) || data.version < 0) return json({ error: 'Invalid profile request.' }, 400);
     if (data.generation !== undefined && (!Number.isSafeInteger(data.generation) || data.generation < 0)) return json({ error: 'Invalid trip generation.' }, 400);
-    if (data.generation !== undefined && data.generation !== generation) return json({ error: 'The host cleared this trip. Enter the same name ID to start again.', generation }, 410);
+    if ((data.generation !== undefined || generation > 0) && data.generation !== generation) return json({ error: 'The host cleared this trip. Enter the same name ID to start again.', generation }, 410);
     let profile;
     try { profile = cleanProfile(data.profile); } catch (error) { return json({ error: error.message }, 400); }
     const payload = JSON.stringify(profile);

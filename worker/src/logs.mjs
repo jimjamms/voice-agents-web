@@ -68,7 +68,8 @@ export async function deleteUserData(request, env, cors) {
   let data;
   try { data = JSON.parse(raw); } catch { return json({ error: 'Invalid JSON.' }, 400, cors); }
   if (!data || typeof data.name !== 'string' || !data.name.trim() || data.name.trim().length > 40 ||
-      data.confirm !== data.name.trim() || typeof data.trip !== 'boolean' || typeof data.logs !== 'boolean' || (!data.trip && !data.logs))
+      data.confirm !== data.name.trim() || typeof data.trip !== 'boolean' || typeof data.logs !== 'boolean' || (!data.trip && !data.logs) ||
+      (data.remove_id !== undefined && typeof data.remove_id !== 'boolean') || (data.remove_id === true && (!data.trip || !data.logs)))
     return json({ error: 'Enter and confirm one name ID, and select data to delete.' }, 400, cors);
   const name = data.name.trim().toLowerCase();
   const empty = JSON.stringify({ notes: '', choices: { countries: [], cities: [], activities: [], budget: null, itinerary: null, finalized: false }, memories: { shared: [], sage: [], astra: [] } });
@@ -76,13 +77,19 @@ export async function deleteUserData(request, env, cors) {
     ON CONFLICT(name_id) DO UPDATE SET trip_blocked = 0, logs_blocked = MAX(deleted_name_ids.logs_blocked, excluded.logs_blocked),
     generation = deleted_name_ids.generation + excluded.generation,
     deleted_at = CASE WHEN excluded.logs_blocked = 1 THEN excluded.deleted_at ELSE deleted_name_ids.deleted_at END`).bind(name, data.logs ? 1 : 0, data.trip ? 1 : 0, new Date().toISOString())];
-  if (data.trip) statements.push(env.LOG_DB.prepare(`INSERT INTO trip_profiles(name_id, payload, version) VALUES(?, ?, 1)
+  if (data.remove_id) statements.push(env.LOG_DB.prepare('DELETE FROM trip_profiles WHERE name_id = ?').bind(name));
+  else if (data.trip) statements.push(env.LOG_DB.prepare(`INSERT INTO trip_profiles(name_id, payload, version) VALUES(?, ?, 1)
     ON CONFLICT(name_id) DO UPDATE SET payload = excluded.payload, version = trip_profiles.version + 1, updated_at = CURRENT_TIMESTAMP`).bind(name, empty));
   if (data.logs) statements.push(env.LOG_DB.prepare('DELETE FROM chat_turns WHERE speaker_lower = ?').bind(name));
+  if (data.remove_id) {
+    statements.push(env.LOG_DB.prepare('DELETE FROM memory_assignments WHERE name_id = ?').bind(name));
+    statements.push(env.LOG_DB.prepare('DELETE FROM metrics_analyses WHERE name_id = ?').bind(name));
+    statements.push(env.LOG_DB.prepare('DELETE FROM metrics_analysis_history WHERE name_id = ?').bind(name));
+  }
   try {
     const result = await env.LOG_DB.batch(statements);
     let index = 1;
-    return json({ name, profilesDeleted: data.trip ? result[index++].meta.changes : 0, turnsDeleted: data.logs ? result[index].meta.changes : 0 }, 200, cors);
+    return json({ name, profilesDeleted: data.trip ? result[index++].meta.changes : 0, turnsDeleted: data.logs ? result[index].meta.changes : 0, idRemoved: data.remove_id === true }, 200, cors);
   } catch { return json({ error: 'Could not delete data. Check the database migrations and try again.' }, 503, cors); }
 }
 
