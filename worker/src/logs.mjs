@@ -1,4 +1,5 @@
 import agents from './pipeline_agents.json' with { type: 'json' };
+import { surveyStatuses } from './survey-status.mjs';
 const json = (value, status, cors) => new Response(JSON.stringify(value), { status, headers: { ...cors, 'content-type': 'application/json', 'cache-control': 'no-store' } });
 const id = value => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(value);
 export function cleanTurn(turn) {
@@ -120,12 +121,14 @@ export async function listUsers(request, env, cors) {
       LEFT JOIN chats c ON c.speaker_lower = n.name_id LEFT JOIN deleted_name_ids d ON d.name_id = n.name_id
     WHERE n.name_id > ? ORDER BY n.name_id LIMIT ?`).bind(search, cursor, limit + 1).all();
     const page = results.slice(0, limit);
+    const surveys = await surveyStatuses(env.LOG_DB, env.SURVEY_SIGNING_KEY, page.map(row => row.name_id));
     const users = page.map(row => {
       let profile;
       try { profile = row.payload ? JSON.parse(row.payload) : null; } catch { profile = null; }
       const hasTrip = Boolean(profile && (profile.notes?.trim() || profile.choices?.countries?.length || profile.choices?.cities?.length || profile.choices?.budget ||
         Object.values(profile.memories || {}).some(value => Array.isArray(value) && value.length)));
       return { nameId: row.name_id, chatTurns: Number(row.turn_count), trackedSwitches: Number(row.switch_count), lastSaved: row.last_saved || null,
+        ...surveys.get(row.name_id),
         tripStatus: hasTrip ? 'Saved trip' : row.generation > 0 && profile ? 'Trip reset' : profile ? 'New trip' : 'Logs only' };
     });
     return json({ users, total: Number(results[0]?.total_count || 0), nextCursor: results.length > limit ? page.at(-1).name_id : null }, 200, cors);

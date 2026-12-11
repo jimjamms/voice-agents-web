@@ -99,16 +99,19 @@
   function renderUsers() {
     userRows.replaceChildren(); rowActionButtons = [];
     if (!users.length) {
-      const row = document.createElement('tr'), cell = document.createElement('td'); cell.colSpan = 5;
+      const row = document.createElement('tr'), cell = document.createElement('td'); cell.colSpan = 6;
       cell.textContent = 'No saved users match this search.'; row.append(cell); userRows.append(row); return;
     }
     for (const user of users) {
       const row = document.createElement('tr');
       const switches = Number.isSafeInteger(user.trackedSwitches) && user.trackedSwitches >= 0 ? `${user.trackedSwitches} tracked` : 'Unavailable · update Worker';
-      const values = [user.nameId, user.chatTurns, switches, user.progress ? `${user.progress.completed}/5${user.progress.ready ? ' · Complete' : ''}` : user.tripStatus];
+      const submittedAt = user.surveyStatus === 'submitted' && typeof user.surveySubmittedAt === 'string' ? new Date(user.surveySubmittedAt) : null;
+      const survey = user.surveyStatus === 'submitted' ? (submittedAt && Number.isFinite(submittedAt.getTime()) ? `Submitted ${new Intl.DateTimeFormat(undefined,{year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}).format(submittedAt)}` : 'Submitted · date unavailable') : user.surveyStatus === 'not_submitted' ? 'Not submitted' : 'Unavailable';
+      const values = [user.nameId, user.chatTurns, switches, user.progress ? `${user.progress.completed}/5${user.progress.ready ? ' · Complete' : ''}` : user.tripStatus, survey];
       values.forEach((value, index) => {
         const cell = document.createElement('td');
-        cell.setAttribute('data-label', ['Name ID', 'Turns', 'Switches', 'Trip'][index]);
+        cell.setAttribute('data-label', ['Name ID', 'Turns', 'Switches', 'Trip', 'Survey submitted'][index]);
+        if (index === 4) cell.title = 'Time the server confirmed the Google Form submission, shown in your local time zone. Google Forms may have an earlier timestamp if delivery was delayed.';
         if (!index) {
           cell.className = 'user-id';
           const wrap = document.createElement('div'), name = document.createElement('span'), remove = document.createElement('button');

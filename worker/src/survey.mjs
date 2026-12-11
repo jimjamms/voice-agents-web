@@ -1,4 +1,5 @@
 import { studyDebrief } from './debrief.mjs';
+import { surveyToken } from './survey-status.mjs';
 
 const FORMS = Object.freeze({
   shared: 'https://docs.google.com/forms/d/e/1FAIpQLSfE3zVMUF7Vhy-ZqAA47HYjv3880pw99WswhVsZphc5hhV3Kw/viewform',
@@ -38,9 +39,7 @@ export async function surveyAccess(request, env, cors) {
     let selected;
     try { selected = formConfig(env, assignment.mode); }
     catch { return reply({error:'The host needs to finish survey setup.'},503,cors); }
-    const key = await crypto.subtle.importKey('raw',new TextEncoder().encode(env.SURVEY_SIGNING_KEY),{name:'HMAC',hash:'SHA-256'},false,['sign']);
-    const signature = await crypto.subtle.sign('HMAC',key,new TextEncoder().encode('travel-survey-v1:'+input.name.trim().toLowerCase()));
-    const token = Array.from(new Uint8Array(signature),v=>v.toString(16).padStart(2,'0')).join('');
+    const token = await surveyToken(input.name, env.SURVEY_SIGNING_KEY);
     await env.LOG_DB.prepare('INSERT INTO survey_receipts(token) VALUES (?) ON CONFLICT(token) DO NOTHING').bind(token).run();
     await env.LOG_DB.prepare('UPDATE survey_receipts SET form_url = ? WHERE token = ? AND form_url IS NULL AND response_id IS NULL').bind(selected.url,token).run();
     const row = await env.LOG_DB.prepare('SELECT response_id, form_url FROM survey_receipts WHERE token = ?').bind(token).first();
