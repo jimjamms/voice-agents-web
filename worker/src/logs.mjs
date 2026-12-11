@@ -106,8 +106,12 @@ export async function listUsers(request, env, cors) {
     const { results } = await env.LOG_DB.prepare(`WITH names AS (
       SELECT name_id FROM trip_profiles UNION SELECT speaker_lower AS name_id FROM chat_turns
     ), filtered AS (SELECT name_id FROM names WHERE instr(name_id, ?) > 0), chats AS (
-      SELECT speaker_lower, COUNT(*) AS turn_count, MAX(received_at) AS last_seen FROM chat_turns GROUP BY speaker_lower
+      SELECT speaker_lower,
+        SUM(CASE WHEN COALESCE(json_extract(payload, '$.event_type'), '') = 'agent_switch' THEN 0 ELSE 1 END) AS turn_count,
+        SUM(CASE WHEN json_extract(payload, '$.event_type') = 'agent_switch' THEN 1 ELSE 0 END) AS switch_count,
+        MAX(received_at) AS last_seen FROM chat_turns GROUP BY speaker_lower
     ) SELECT n.name_id, p.payload, p.updated_at, COALESCE(c.turn_count, 0) AS turn_count,
+      COALESCE(c.switch_count, 0) AS switch_count,
       COALESCE(d.generation, 0) AS generation,
       CASE WHEN c.last_seen IS NULL OR julianday(p.updated_at) >= julianday(c.last_seen)
         THEN strftime('%Y-%m-%dT%H:%M:%fZ', p.updated_at) ELSE c.last_seen END AS last_saved,
@@ -121,7 +125,7 @@ export async function listUsers(request, env, cors) {
       try { profile = row.payload ? JSON.parse(row.payload) : null; } catch { profile = null; }
       const hasTrip = Boolean(profile && (profile.notes?.trim() || profile.choices?.countries?.length || profile.choices?.cities?.length || profile.choices?.budget ||
         Object.values(profile.memories || {}).some(value => Array.isArray(value) && value.length)));
-      return { nameId: row.name_id, chatTurns: Number(row.turn_count), lastSaved: row.last_saved || null,
+      return { nameId: row.name_id, chatTurns: Number(row.turn_count), trackedSwitches: Number(row.switch_count), lastSaved: row.last_saved || null,
         tripStatus: hasTrip ? 'Saved trip' : row.generation > 0 && profile ? 'Trip reset' : profile ? 'New trip' : 'Logs only' };
     });
     return json({ users, total: Number(results[0]?.total_count || 0), nextCursor: results.length > limit ? page.at(-1).name_id : null }, 200, cors);

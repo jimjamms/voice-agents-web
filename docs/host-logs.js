@@ -104,7 +104,8 @@
     }
     for (const user of users) {
       const row = document.createElement('tr');
-      const values = [user.nameId, user.chatTurns, `${user.trackedSwitches || 0} tracked`, user.progress ? `${user.progress.completed}/5${user.progress.ready ? ' · Complete' : ''}` : user.tripStatus];
+      const switches = Number.isSafeInteger(user.trackedSwitches) && user.trackedSwitches >= 0 ? `${user.trackedSwitches} tracked` : 'Unavailable · update Worker';
+      const values = [user.nameId, user.chatTurns, switches, user.progress ? `${user.progress.completed}/5${user.progress.ready ? ' · Complete' : ''}` : user.tripStatus];
       values.forEach((value, index) => {
         const cell = document.createElement('td');
         cell.setAttribute('data-label', ['Name ID', 'Turns', 'Switches', 'Trip'][index]);
