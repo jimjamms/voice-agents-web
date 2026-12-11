@@ -7,6 +7,24 @@
   document.querySelector('#host-key').value = '';
   window.addEventListener?.('pageshow', event => { if (!event.persisted) document.querySelector('#host-key').value = ''; });
   let users = [], nextUser = null, userSearch = '', userTotal = 0, deleting = false, rowActionButtons = [];
+  let openRowMenu = null;
+  function closeRowMenu() {
+    if (openRowMenu) openRowMenu.open = false;
+    openRowMenu = null;
+  }
+  document.addEventListener?.('click', event => {
+    if (openRowMenu && !openRowMenu.contains(event.target)) closeRowMenu();
+  });
+  document.addEventListener?.('keydown', event => {
+    if (event.key === 'Escape' && openRowMenu) {
+      const summary = openRowMenu.querySelector('summary');
+      closeRowMenu(); summary?.focus();
+    }
+  });
+  window.addEventListener?.('resize', closeRowMenu);
+  window.addEventListener?.('scroll', event => {
+    if (!event.target?.closest?.('.row-menu-items')) closeRowMenu();
+  }, true);
 
   form.addEventListener('submit',async event=>{
     event.preventDefault(); if(button.disabled)return;
@@ -97,6 +115,7 @@
     rowActionButtons.forEach(control => { control.disabled = busy; });
   }
   function renderUsers() {
+    closeRowMenu();
     userRows.replaceChildren(); rowActionButtons = [];
     if (!users.length) {
       const row = document.createElement('tr'), cell = document.createElement('td'); cell.colSpan = 6;
@@ -147,6 +166,20 @@
       summary.setAttribute('aria-label', `More actions for ${user.nameId}`);
       const items = document.createElement('div'); items.className = 'row-menu-items';
       items.append(use, memory, remove, deleteId); menu.append(summary, items);
+      menu.addEventListener('toggle', () => {
+        if (!menu.open) { if (openRowMenu === menu) openRowMenu = null; return; }
+        if (openRowMenu && openRowMenu !== menu) openRowMenu.open = false;
+        openRowMenu = menu;
+        const anchor = summary.getBoundingClientRect();
+        const width = Math.min(184, window.innerWidth - 24);
+        items.style.width = `${width}px`;
+        items.style.maxHeight = `${Math.max(80, window.innerHeight - 24)}px`;
+        const height = items.getBoundingClientRect().height;
+        items.style.left = `${Math.max(12, Math.min(anchor.right - width, window.innerWidth - width - 12))}px`;
+        const top = anchor.bottom + 6 + height <= window.innerHeight - 12 ? anchor.bottom + 6 : anchor.top - height - 6;
+        items.style.top = `${Math.max(12, top)}px`;
+      });
+      items.addEventListener('click', event => { if (event.target.closest?.('button')) closeRowMenu(); });
       const controls = document.createElement('div'); controls.className = 'row-actions'; controls.append(metrics, menu);
       actions.setAttribute('data-label', 'Actions');
       actions.className = 'user-downloads'; actions.append(controls); row.append(actions); userRows.append(row);
