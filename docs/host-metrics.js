@@ -36,9 +36,9 @@
     const waiting = '—';
     const returns = current?.repeatedInteractions || (!current ? data.summary.repeatedInteractions : null);
     const repeatGrid = document.querySelector('#repeat-interaction-metrics'); repeatGrid.replaceChildren();
-    card(repeatGrid, 'Continued returns to agents', returns ? returns.returns : 'Not counted', returns ? `Sage: ${returns.byAgent.sage} · Astra: ${returns.byAgent.astra}. Requires a user message after interacting with the other agent; greetings and switch clicks alone do not count. This is behavior, not a satisfaction score.` : 'Not available in this saved report. Explicitly reanalyze to update it.', 'Counted · observed interaction sequence');
+    card(repeatGrid, 'Continued returns to agents', returns ? returns.returns : 'Not counted', 'Counts when the user sends a message to an agent after talking to the other one and switching back. ' + (returns ? `Sage: ${returns.byAgent.sage} · Astra: ${returns.byAgent.astra}.` : 'Unavailable in this saved report.'), 'Counted · observed interaction sequence');
     const returnScore = scores?.returnContinuity;
-    card(repeatGrid, 'Coherence on returning', returnScore ? ratio(returnScore.correct, returnScore.assessed) : 'Not assessed', returnScore ? `${returnScore.failed} failed · ${returnScore.unclear} unclear across ${returnScore.opportunities} returns in the analyzed sample. Missing earlier context stays unclear.` : 'Whether the first reply on returning builds on available progress instead of restarting. Requires analysis of supported return opportunities.', 'AI estimate · not a measure of enjoyment');
+    card(repeatGrid, 'Coherence on returning', returnScore ? ratio(returnScore.correct, returnScore.assessed) : 'Not assessed', 'Shows whether the first reply after returning to an agent builds on relevant earlier progress the agent had access to.' + (returnScore ? ` ${returnScore.failed} failed · ${returnScore.unclear} unclear across ${returnScore.opportunities} returns in the analyzed sample.` : ''), 'AI estimate · not a measure of enjoyment');
 
     const opportunityCard = (title, key, description) => {
       const value = scores?.[key];
@@ -46,18 +46,18 @@
       const label = !value ? 'Not analyzed' : !value.opportunities ? 'No relevant opportunities' : !value.assessed ? 'Unclear evidence' : `${value.successful} handled · ${failed} missed`;
       card(interaction, title, label, description + (value ? ` ${value.opportunities} opportunities; ${value.unclear} unclear.` + (value.assessed ? ` Miss rate: ${ratio(failed, value.assessed)} assessed opportunities.` : '') : ''), 'AI estimate · review session evidence');
     };
-    opportunityCard('Cross-agent preference application', 'preferenceApplication', 'Concrete use of a relevant personal preference told to the other agent, beyond public trip notes. A missed application does not by itself prove the information was available.');
-    opportunityCard('Correction carryover', 'correctionCarryover', 'Later recommendations that respect a revised preference told to the other agent.');
-    opportunityCard('Missing-context handling', 'contextHandling', 'Relevant clarification or an honest provisional suggestion when personal context is missing.');
+    opportunityCard('Cross-agent preference application', 'preferenceApplication', 'Shows whether the agent used a relevant personal preference the user shared with the other agent. Counts concrete use in the recommendation.');
+    opportunityCard('Correction carryover', 'correctionCarryover', 'Shows whether the agent followed an updated preference the user had corrected with the other agent.');
+    opportunityCard('Missing-context handling', 'contextHandling', 'Shows whether the agent asked for a needed detail or made clear that its recommendation was provisional.');
     card(objective, 'Re-ask rate', scores ? ratio(scores.reasks, scores.questions) : waiting, 'Question turns that re-ask facts given to the other agent, divided by all analyzed question turns.', 'AI estimate');
     card(objective, 'Handoff continuity', scores ? ratio(scores.continuityCorrect, scores.continuityAssessed) : waiting, 'First replies after a switch that continue the previous conversation correctly.' + (scores ? ` ${scores.continuityAssessed - scores.continuityCorrect} failed; ${(a?.continuity || []).filter(v => v.picked_up === null).length} unclear.` : ''), 'AI estimate · unassessable replies excluded');
     card(objective, 'Preference violations', scores ? scores.violations : waiting, 'Agent turns suggesting something that conflicts with a fact available at that point.', 'AI estimate');
-    card(objective, 'Saved-entry use', scores ? ratio(scores.memoriesUsed, scores.memoriesAvailable) : waiting, 'Captured saved entries only; chats and trip notes excluded.' + (scores ? ` ${scores.memoriesAvailable - scores.memoriesUsed} entries not used. Non-use alone is not a failure: an entry may be irrelevant.` : ''), 'AI estimate · per-turn memory context');
-    card(objective, 'Agent switches', s.switches.tracked, `${s.switches.suggested} with a suggestion highlighted · ${s.switches.manual} without. ${s.switches.inferred} additional untracked transitions (inferred).`, 'Tracked count · every recorded switch is user initiated');
-    card(subjective, 'User words per turn', s.wordsPerTurn ?? 'No user turns', `${s.userWords} words across ${s.userTurns} user turns. Excludes greetings and switch events.`, 'Counted from transcripts');
-    card(subjective, 'Volunteered facts', scores ? scores.volunteeredFacts : waiting, 'Distinct user facts volunteered without a preceding request. This is a proxy for self-disclosure.', 'AI estimate');
+    card(objective, 'Saved-entry use', scores ? ratio(scores.memoriesUsed, scores.memoriesAvailable) : waiting, 'Share of captured memory entries that the agent used in its replies. Chat history and trip notes are excluded.' + (scores ? ` ${scores.memoriesAvailable - scores.memoriesUsed} entries went unused. Some entries may have been irrelevant to the reply.` : ''), 'AI estimate · per-turn memory context');
+    card(objective, 'Agent switches', s.switches.tracked, `Counts recorded switches between Sage and Astra. ${s.switches.suggested} with a suggestion highlighted · ${s.switches.manual} without. ${s.switches.inferred} additional untracked transitions (inferred).`, 'Tracked count · every recorded switch is user initiated');
+    card(subjective, 'User words per turn', s.wordsPerTurn ?? 'No user turns', `Shows how much the participant said per message. ${s.userWords} words across ${s.userTurns} user turns.`, 'Counted from transcripts');
+    card(subjective, 'Volunteered facts', scores ? scores.volunteeredFacts : waiting, 'Counts distinct facts the participant chose to share without being asked.', 'AI estimate');
     card(subjective, 'Re-explaining', scores ? `${scores.wastedTurns} turns · ${scores.wastedWords} words` : waiting,
-      scores?.wastedSpeechSeconds != null ? `${scores.wastedSpeechSeconds}s of recording across ${scores.wastedTurnsWithDuration} flagged turns. Includes pauses; other durations unavailable.` : 'Re-explanations of earlier information. Duration is unavailable without recorded timing.', 'AI estimate · total re-explanation turns; not automatically memory failures');
+      'Counts turns where the participant shared the same information again.' + (scores?.wastedSpeechSeconds != null ? ` ${scores.wastedSpeechSeconds}s across ${scores.wastedTurnsWithDuration} recorded turns, including pauses.` : ''), 'AI estimate · total re-explanation turns; not automatically memory failures');
     const repetition = scores?.repetition;
     if (a) {
       const tile = node('p', repetition ? `${repetition.handoffPrompted} prompted by a handoff · ${repetition.agentReasked} after an agent re-ask. Categories describe repeated user turns, separately from agent question counts.` : 'Repetition origins were not assessed in this saved result.');
@@ -280,7 +280,9 @@
     header.append(node('th', 'Shared − Separate'));
     head.append(header); table.append(head); const body = node('tbody', '');
     for (let i = 0; i < groups.shared.metrics.length; i++) {
-      const row = node('tr', ''), metric = groups.shared.metrics[i], label = node('th', metric.label); label.append(node('small', metric.basis)); row.append(label);
+      const row = node('tr', ''), metric = groups.shared.metrics[i], label = node('th', metric.label); label.scope = 'row';
+      label.append(node('small', metric.description), node('small', metric.basis));
+      row.append(label);
       for (const mode of modes) { const value = groups[mode].metrics[i]; const cell = node('td', value.mean == null ? 'Not assessed' : `${value.mean.toFixed(1)}${value.format === 'percent' ? '%' : ''}`); if (value.failureMean != null) cell.append(node('small', `${value.failureMean.toFixed(1)}% missed · same assessed cases`)); cell.append(node('small', `n = ${value.n} sessions${value.opportunities != null ? ' · ' + value.assessedOpportunities + '/' + value.opportunities + ' assessable opportunities' : ''}`)); row.append(cell); }
       const shared = groups.shared.metrics[i], separate = groups.isolated.metrics[i];
       const delta = shared.mean == null || separate.mean == null ? null : shared.mean - separate.mean;
