@@ -60,12 +60,10 @@
       scores?.wastedSpeechSeconds != null ? `${scores.wastedSpeechSeconds}s of recording across ${scores.wastedTurnsWithDuration} flagged turns. Includes pauses; other durations unavailable.` : 'Re-explanations of earlier information. Duration is unavailable without recorded timing.', 'AI estimate · total re-explanation turns; not automatically memory failures');
     const repetition = scores?.repetition;
     if (a) {
-      const tile = node('p', repetition ? `${repetition.handoffPrompted} prompted by a handoff · ${repetition.agentReasked} after an agent re-ask · ${repetition.userInitiated} user initiated · ${repetition.unclear} unclear. Categories describe repeated user turns, separately from agent question counts.` : 'Repetition origins were not assessed in this saved result. Choose Analyze updated data to classify them.');
+      const tile = node('p', repetition ? `${repetition.handoffPrompted} prompted by a handoff · ${repetition.agentReasked} after an agent re-ask. Categories describe repeated user turns, separately from agent question counts.` : 'Repetition origins were not assessed in this saved result.');
       subjective.children[subjective.children.length - 1].append(tile);
     }
-    if (current) card(subjective, 'Session task outcome', current.analysis?.taskComplete === true ? 'Approved plan' : current.analysis?.taskComplete === false ? 'Needs revision' : 'Not assessed', 'Completion requires explicit approval of the complete itinerary in this session. Current profile alone is insufficient.', 'AI estimate · session evidence');
-    else card(subjective, 'Current saved trip', s.task ? `${s.task.completed}/${s.task.total}${s.task.ready ? ' · Complete' : ''}` : 'No saved trip', 'Country, two cities, activity per city, budget, and approved itinerary.', 'Saved trip checklist');
-    card(subjective, 'Final-plan satisfaction', a ? (a.satisfaction.length ? 'Reported' : 'Not reported') : '—', a?.satisfaction.length ? a.satisfaction.map(v => `“${v.quote}”`).join(' ') : 'Only explicit feedback about the final plan qualifies. No rating is inferred.', 'User self-report');
+    if (!current) card(subjective, 'Current saved trip', s.task ? `${s.task.completed}/${s.task.total}${s.task.ready ? ' · Complete' : ''}` : 'No saved trip', 'Country, two cities, activity per city, budget, and approved itinerary.', 'Saved trip checklist');
     const problems = document.querySelector('#metrics-problems'); problems.replaceChildren();
     const problemGroups = a ? [
       ['Repeated questions', a.reasks || []],
@@ -113,7 +111,7 @@
     evidence.append(timeline);
     if (s.task) evidence.append(node('p', s.task.requirements.map(r => `${r.complete ? '✓' : '○'} ${r.label}`).join(' · ')));
     if (!current) for (const group of s.byAgentAndMode) evidence.append(node('p', `${group.agent} · ${group.mode === 'isolated' ? 'separate' : 'shared'}: ${group.wordsPerTurn} words/turn across ${group.turns} turns.`));
-    if (a) for (const [key, title] of [['reasks','Re-asks'], ['continuity','Continuity'], ['violations','Preference violations'], ['memory_use','Memory used'], ['volunteered','Volunteered facts'], ['wasted','Re-explanations'], ['satisfaction','Satisfaction'], ['cross_agent_conflicts','Cross-agent preference conflicts'], ['task_outcomes','Session task outcome'], ['preference_opportunities','Preference application opportunities'], ['correction_opportunities','Correction carryover opportunities'], ['context_handling','Missing-context opportunities'], ['return_continuity','Coherence on returning']]) {
+    if (a) for (const [key, title] of [['reasks','Re-asks'], ['continuity','Continuity'], ['violations','Preference violations'], ['memory_use','Memory used'], ['volunteered','Volunteered facts'], ['wasted','Re-explanations'], ['cross_agent_conflicts','Cross-agent preference conflicts'], ['preference_opportunities','Preference application opportunities'], ['correction_opportunities','Correction carryover opportunities'], ['context_handling','Missing-context opportunities'], ['return_continuity','Coherence on returning']]) {
       const section = node('details', '', 'finding-group'); section.append(node('summary', `${title} (${a[key]?.length || 0})`));
       if (!a[key]?.length) section.append(node('p', 'No supported findings in the analyzed window.'));
       for (const item of a[key] || []) {
@@ -211,9 +209,34 @@
   window.invalidateUserMetrics = name => { cache.delete(name); comparisonSelection?.delete(name); if (comparison.open) renderComparison(); if (selected === name) { report = null; download.disabled = true; } };
   document.querySelector('#close-metrics').addEventListener('click', () => dialog.close());
   analyze.addEventListener('click', () => { void load(true); });
+  function exportScores(scores) {
+    if (!scores) return scores;
+    const { satisfactionReported, taskComplete, ...visible } = scores;
+    if (scores.repetition) {
+      const { userInitiated, unclear, ...repetition } = scores.repetition;
+      visible.repetition = repetition;
+    }
+    return visible;
+  }
+  function exportAnalysis(analysis) {
+    if (!analysis) return analysis;
+    const { satisfaction, task_outcomes, scores, ...visible } = analysis;
+    return { ...visible, scores: exportScores(scores) };
+  }
+  function exportSession(session) {
+    return { ...session, analysis: exportScores(session.analysis) };
+  }
+  function exportReport(data) {
+    return {
+      ...data,
+      analysis: exportAnalysis(data.analysis),
+      sessions: (data.sessions || []).map(exportSession),
+      sessionAnalyses: Object.fromEntries(Object.entries(data.sessionAnalyses || {}).map(([id, analysis]) => [id, exportAnalysis(analysis)])),
+    };
+  }
   download.addEventListener('click', () => {
     if (!report) return;
-    const url = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }));
+    const url = URL.createObjectURL(new Blob([JSON.stringify(exportReport(report), null, 2)], { type: 'application/json' }));
     const link = document.createElement('a'); link.href = url; link.download = `metrics-${selected.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40)}.json`; link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
@@ -344,7 +367,7 @@
   document.querySelector('#download-comparison').addEventListener('click', () => {
     const reports = comparisonReports();
     if (!comparisonData || !reports.length || busy) return;
-    const payload = { ...comparisonData, generatedAt: new Date().toISOString(), selection: { includedNameIds: reports.map(data => data.nameId), excludedNameIds: [...cache.keys()].filter(name => comparisonSelection !== null && !comparisonSelection.has(name)), loadedUsers: cache.size }, reports };
+    const payload = { ...comparisonData, sessions: comparisonData.sessions.map(exportSession), generatedAt: new Date().toISOString(), selection: { includedNameIds: reports.map(data => data.nameId), excludedNameIds: [...cache.keys()].filter(name => comparisonSelection !== null && !comparisonSelection.has(name)), loadedUsers: cache.size }, reports: reports.map(exportReport) };
     const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
     const link = document.createElement('a'); link.href = url; link.download = 'shared-vs-separate-metrics.json'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
