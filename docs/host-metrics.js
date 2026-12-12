@@ -237,14 +237,22 @@
       sessionAnalyses: Object.fromEntries(Object.entries(data.sessionAnalyses || {}).map(([id, analysis]) => [id, exportAnalysis(analysis)])),
     };
   }
+  function downloadJson(payload, filename) {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
   download.addEventListener('click', () => {
     if (!report) return;
-    const url = URL.createObjectURL(new Blob([JSON.stringify(exportReport(report), null, 2)], { type: 'application/json' }));
-    const link = document.createElement('a'); link.href = url; link.download = `metrics-${selected.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40)}.json`; link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    const name = selected.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40);
+    downloadJson(exportReport(report), `metrics-${name}.json`);
   });
   const comparison = document.querySelector('#comparison-dialog');
   const comparisonStatus = document.querySelector('#comparison-status');
+  const downloadIndividual = document.querySelector('#download-individual-metrics');
   let comparisonData = null, cancelComparison = false;
   let surveySubmissions = new Map();
   // November 28, 2026 at midnight in America/Chicago.
@@ -320,6 +328,7 @@
     const analyzed = comparisonData.sessions.filter(s => s.analysis).length;
     document.querySelector('#comparison-coverage').textContent = `${cache.size} users loaded · ${reports.length} selected · ${comparisonData.sessions.length} ${comparisonData.sessions.length === 1 ? 'session' : 'sessions'} included · ${analyzed} ${analyzed === 1 ? 'session' : 'sessions'} analyzed. Counts use each report’s available window; estimates use its analyzed sample.`;
     document.querySelector('#download-comparison').disabled = busy || !reports.length;
+    downloadIndividual.disabled = busy || !reports.length;
     document.querySelector('#analyze-comparison').disabled = busy || !comparisonData.sessions.some(s => s.userTurns && window.MemoryComparison.needsAnalysis(s));
   }
   function comparisonBusy(value) {
@@ -327,6 +336,7 @@
     document.querySelector('#comparison-user-picker').disabled = value;
     document.querySelector('#comparison-select-submitted').disabled = document.querySelector('#comparison-select-all').disabled = document.querySelector('#comparison-select-none').disabled = value || !cache.size;
     document.querySelector('#analyze-comparison').disabled = value; document.querySelector('#download-comparison').disabled = value;
+    downloadIndividual.disabled = value;
   }
   async function fetchReport(name, session = null) {
     const key = document.querySelector('#host-key').value.trim(), base = window.VOICE_DEMO_CONFIG?.apiBaseUrl;
@@ -386,12 +396,20 @@
   document.querySelector('#comparison-select-submitted').addEventListener('click', () => { if (busy) return; comparisonSelection = null; renderComparison(); });
   document.querySelector('#comparison-select-none').addEventListener('click', () => { if (busy) return; comparisonSelection = new Set(); renderComparison(); });
   document.querySelector('#load-comparison').addEventListener('click', () => { void loadGroups(); });
+  downloadIndividual.addEventListener('click', () => {
+    const reports = comparisonReports();
+    if (busy || !reports.length) return;
+    downloadJson({
+      generatedAt: new Date().toISOString(),
+      participantCount: reports.length,
+      reports: reports.map(exportReport),
+    }, 'selected-participant-metrics.json');
+  });
   document.querySelector('#analyze-comparison').addEventListener('click', () => { void analyzeGroups(); });
   document.querySelector('#download-comparison').addEventListener('click', () => {
     const reports = comparisonReports();
     if (!comparisonData || !reports.length || busy) return;
     const payload = { ...comparisonData, sessions: comparisonData.sessions.map(exportSession), generatedAt: new Date().toISOString(), selection: { includedNameIds: reports.map(data => data.nameId), excludedNameIds: [...cache.keys()].filter(name => !isSelected(name)), loadedUsers: cache.size }, reports: reports.map(exportReport) };
-    const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
-    const link = document.createElement('a'); link.href = url; link.download = 'shared-vs-separate-metrics.json'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadJson(payload, 'shared-vs-separate-metrics.json');
   });
 })();
