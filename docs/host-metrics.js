@@ -199,7 +199,7 @@
     if (cache.has(name)) { render(cache.get(name)); status.textContent = analysisStatus(cache.get(name)); return; }
     await load();
   };
-  window.invalidateUserMetrics = name => { cache.delete(name); comparisonSelection?.delete(name); if (comparison.open) renderComparison(); if (selected === name) { report = null; download.disabled = true; } };
+  window.invalidateUserMetrics = name => { cache.delete(name); surveySubmissions.delete(name); comparisonSelection?.delete(name); if (comparison.open) renderComparison(); if (selected === name) { report = null; download.disabled = true; } };
   document.querySelector('#close-metrics').addEventListener('click', () => dialog.close());
   analyze.addEventListener('click', () => { void load(true); });
   function exportScores(scores) {
@@ -246,9 +246,22 @@
   const comparison = document.querySelector('#comparison-dialog');
   const comparisonStatus = document.querySelector('#comparison-status');
   let comparisonData = null, cancelComparison = false;
-  // null means all loaded users; an explicit set preserves a custom selection.
+  let surveySubmissions = new Map();
+  // November 28, 2026 at midnight in America/Chicago.
+  const submissionCutoff = Date.parse('2026-11-28T00:00:00-06:00');
+  // Follow eligible submissions until the host chooses a custom selection.
   let comparisonSelection = null;
-  const comparisonReports = () => [...cache.entries()].filter(([name]) => comparisonSelection === null || comparisonSelection.has(name)).map(([, data]) => data);
+  const submittedSinceCutoff = submission =>
+    submission?.surveyStatus === 'submitted' && Date.parse(submission.surveySubmittedAt) >= submissionCutoff;
+  const isSelected = name => comparisonSelection?.has(name) ?? submittedSinceCutoff(surveySubmissions.get(name));
+  const comparisonReports = () => [...cache.entries()].filter(([name]) => isSelected(name)).map(([, data]) => data);
+  function submissionLabel(submission) {
+    if (submittedSinceCutoff(submission)) return 'Form submitted Nov 28 or later';
+    if (submission?.surveyStatus === 'submitted') {
+      return Number.isFinite(Date.parse(submission.surveySubmittedAt)) ? 'Form submitted before Nov 28' : 'Form submitted · date unavailable';
+    }
+    return submission?.surveyStatus === 'not_submitted' ? 'Form not submitted' : 'Form status unavailable';
+  }
   function renderUserSelector() {
     const list = document.querySelector('#comparison-users'); list.replaceChildren();
     const search = document.querySelector('#comparison-user-search').value.trim().toLowerCase();
@@ -256,11 +269,13 @@
     if (!names.length) list.append(node('p', cache.size ? 'No matching users.' : 'Load saved users to choose who to compare.'));
     for (const name of names) {
       const label = node('label', '', 'comparison-user-option');
-      const checkbox = document.createElement('input'); checkbox.type = 'checkbox'; checkbox.checked = comparisonSelection === null || comparisonSelection.has(name); checkbox.disabled = busy;
-      const text = node('span', name);
+      const checkbox = document.createElement('input'); checkbox.type = 'checkbox'; checkbox.checked = isSelected(name); checkbox.disabled = busy;
+      const submission = surveySubmissions.get(name);
+      const formStatus = submissionLabel(submission);
+      const text = node('span', `${name} · ${formStatus}`);
       checkbox.addEventListener('change', () => {
         if (busy) return;
-        if (comparisonSelection === null) comparisonSelection = new Set(cache.keys());
+        if (comparisonSelection === null) comparisonSelection = new Set([...cache.keys()].filter(isSelected));
         if (checkbox.checked) comparisonSelection.add(name); else comparisonSelection.delete(name);
         renderComparison(false);
       });
@@ -274,6 +289,7 @@
     document.querySelector('#comparison-user-picker').disabled = busy;
     document.querySelector('#comparison-select-all').disabled = busy || !cache.size;
     document.querySelector('#comparison-select-none').disabled = busy || !cache.size;
+    document.querySelector('#comparison-select-submitted').disabled = busy || !cache.size;
     document.querySelector('#comparison-table-region').hidden = !reports.length;
     comparisonData = window.MemoryComparison.build(reports);
     const groups = comparisonData.groups, table = document.querySelector('#comparison-table'); table.replaceChildren();
@@ -309,7 +325,7 @@
   function comparisonBusy(value) {
     busy = value; document.querySelector('#load-comparison').disabled = value;
     document.querySelector('#comparison-user-picker').disabled = value;
-    document.querySelector('#comparison-select-all').disabled = document.querySelector('#comparison-select-none').disabled = value || !cache.size;
+    document.querySelector('#comparison-select-submitted').disabled = document.querySelector('#comparison-select-all').disabled = document.querySelector('#comparison-select-none').disabled = value || !cache.size;
     document.querySelector('#analyze-comparison').disabled = value; document.querySelector('#download-comparison').disabled = value;
   }
   async function fetchReport(name, session = null) {
@@ -325,24 +341,25 @@
     try {
       const key = document.querySelector('#host-key').value.trim(), base = window.VOICE_DEMO_CONFIG?.apiBaseUrl;
       if (!key || !base) throw new Error('Enter your host key above.');
-      const names = [], cursors = new Set(); let cursor = null;
+      const submissions = new Map(), cursors = new Set(); let cursor = null;
       do {
         const url = new URL(`${base.replace(/\/$/, '')}/logs/users`); if (cursor) url.searchParams.set('cursor', cursor);
         const response = await fetch(url, { headers: { authorization: `Bearer ${key}` } }); const data = await response.json();
         if (!response.ok) throw new Error(data.error || 'Could not load users.');
-        for (const user of data.users || []) if (!names.includes(user.nameId)) names.push(user.nameId);
+        for (const user of data.users || []) submissions.set(user.nameId, user);
         cursor = data.nextCursor;
         if (cursor && cursors.has(cursor)) throw new Error('User pagination repeated. Reload the page.');
         if (cursor) cursors.add(cursor);
       } while (cursor && !cancelComparison);
-      const failures = [];
+      if (!cancelComparison) surveySubmissions = submissions;
+      const names = [...submissions.keys()], failures = [];
       for (const [index, name] of names.entries()) {
         if (cancelComparison) break;
         comparisonStatus.textContent = `Loading user ${index + 1}/${names.length}…`;
         try { if (!cache.has(name)) await fetchReport(name); } catch (error) { failures.push(`${name}: ${error.message}`); }
         renderComparison();
       }
-      comparisonStatus.textContent = cancelComparison ? 'Loading stopped. Loaded reports are retained.' : failures.length ? `Could not load ${failures.length} users: ${failures.join('; ')}` : 'Saved reports loaded. Existing analyses are restored; analyze sessions that still need results.';
+      comparisonStatus.textContent = cancelComparison ? 'Loading stopped. Loaded reports are retained.' : failures.length ? `Could not load ${failures.length} users: ${failures.join('; ')}` : comparisonSelection === null ? 'Saved reports loaded. Users who submitted the form on or after Nov 28, 2026 (Central time) are selected.' : 'Saved reports loaded. Your selection was kept.';
     } catch (error) { comparisonStatus.textContent = error.message; }
     finally { comparisonBusy(false); renderComparison(); }
   }
@@ -361,18 +378,19 @@
     } catch (error) { comparisonStatus.textContent = `${error.message} Completed results are retained; press Analyze sessions to continue the remaining queue.`; }
     finally { comparisonBusy(false); renderComparison(); }
   }
-  document.querySelector('#compare-memory').addEventListener('click', () => { if (busy) return; renderComparison(); comparisonStatus.textContent = 'Load users, select who to include, then analyze selected sessions if needed.'; comparison.showModal?.(); });
+  document.querySelector('#compare-memory').addEventListener('click', () => { if (busy) return; renderComparison(); comparisonStatus.textContent = 'Load saved users to compare participants who submitted the form on or after Nov 28, 2026 (Central time).'; comparison.showModal?.(); });
   document.querySelector('#close-comparison').addEventListener('click', () => { cancelComparison = true; comparison.close(); });
   comparison.addEventListener('cancel', () => { cancelComparison = true; });
   document.querySelector('#comparison-user-search').addEventListener('input', renderUserSelector);
-  document.querySelector('#comparison-select-all').addEventListener('click', () => { if (busy) return; comparisonSelection = null; renderComparison(); });
+  document.querySelector('#comparison-select-all').addEventListener('click', () => { if (busy) return; comparisonSelection = new Set(cache.keys()); renderComparison(); });
+  document.querySelector('#comparison-select-submitted').addEventListener('click', () => { if (busy) return; comparisonSelection = null; renderComparison(); });
   document.querySelector('#comparison-select-none').addEventListener('click', () => { if (busy) return; comparisonSelection = new Set(); renderComparison(); });
   document.querySelector('#load-comparison').addEventListener('click', () => { void loadGroups(); });
   document.querySelector('#analyze-comparison').addEventListener('click', () => { void analyzeGroups(); });
   document.querySelector('#download-comparison').addEventListener('click', () => {
     const reports = comparisonReports();
     if (!comparisonData || !reports.length || busy) return;
-    const payload = { ...comparisonData, sessions: comparisonData.sessions.map(exportSession), generatedAt: new Date().toISOString(), selection: { includedNameIds: reports.map(data => data.nameId), excludedNameIds: [...cache.keys()].filter(name => comparisonSelection !== null && !comparisonSelection.has(name)), loadedUsers: cache.size }, reports: reports.map(exportReport) };
+    const payload = { ...comparisonData, sessions: comparisonData.sessions.map(exportSession), generatedAt: new Date().toISOString(), selection: { includedNameIds: reports.map(data => data.nameId), excludedNameIds: [...cache.keys()].filter(name => !isSelected(name)), loadedUsers: cache.size }, reports: reports.map(exportReport) };
     const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
     const link = document.createElement('a'); link.href = url; link.download = 'shared-vs-separate-metrics.json'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
