@@ -1,7 +1,0 @@
-sounddevice
-numpy
-faster-whisper
-av<19
-azure-cognitiveservices-speech
-openai
-websockets
