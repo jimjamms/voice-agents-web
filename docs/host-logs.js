@@ -2,10 +2,11 @@
   const form=document.querySelector('#log-export'),button=document.querySelector('#export-logs'),status=document.querySelector('#export-status');
   const userForm = document.querySelector('#user-list-form'), userButton = document.querySelector('#load-users');
   const userRows = document.querySelector('#users-rows'), userStatus = document.querySelector('#users-status'), moreUsers = document.querySelector('#users-more');
+  const submittedSince = '2026-11-28T06:00:00.000Z';
   const submittedFilter = document.querySelector('#submitted-only');
   function verifyScope(data, submitted) {
-    if (submitted && data.submittedOnly !== true) {
-      throw new Error('The Worker does not support verified exports yet. Deploy the updated Worker before downloading.');
+    if (submitted && (data.submittedOnly !== true || data.submittedSince !== submittedSince)) {
+      throw new Error('The Worker has not confirmed the Nov 28 cutoff. Deploy the updated Worker before downloading.');
     }
   }
   const memoryButton = document.querySelector('#export-memories');
@@ -53,9 +54,9 @@
         if(!Number.isSafeInteger(data.nextCursor)||data.nextCursor<=cursor||page===99)throw new Error('Export is too large. Filter by tester name.');
         cursor=data.nextCursor;
       }
-      if (submitted && !turns.length) { status.textContent = 'No chat logs match a verified survey submission.'; return; }
-      const blob=new Blob([JSON.stringify({exported_at:new Date().toISOString(),submitted_only:submitted,speaker_filter:speaker||null,turns},null,2)],{type:'application/json'});
-      const link=document.createElement('a'),url=URL.createObjectURL(blob);link.href=url;link.download=`chat-logs-${submitted ? 'submitted-' : ''}${new Date().toISOString().slice(0,10)}.json`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+      if (submitted && !turns.length) { status.textContent = 'No chat logs match a verified submission on or after Nov 28, 2026.'; return; }
+      const blob=new Blob([JSON.stringify({exported_at:new Date().toISOString(),submitted_only:submitted,submitted_since:submitted ? submittedSince : null,speaker_filter:speaker||null,turns},null,2)],{type:'application/json'});
+      const link=document.createElement('a'),url=URL.createObjectURL(blob);link.href=url;link.download=`chat-logs-${submitted ? 'submitted-since-2026-11-28-' : ''}${new Date().toISOString().slice(0,10)}.json`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
       status.textContent=`Downloaded ${turns.length} turns.`;
     } catch(error){status.textContent=error.message||'Could not download logs.';}
     finally {setHostBusy(false);}
@@ -85,12 +86,12 @@
         if (typeof data.nextCursor !== 'string' || !data.nextCursor || cursors.has(data.nextCursor) || page === 99) throw new Error('Memory export is too large. Choose one Name ID to download.');
         cursors.add(data.nextCursor); cursor = data.nextCursor;
       }
-      if (!profiles.length) { status.textContent = submitted ? 'No synced memories match a verified survey submission.' : 'No synced memory profile found. Terminal agents must have cloud sync enabled before their local memories appear here.'; return; }
-      const payload = { schema_version: 1, submitted_only: submitted, exported_at: new Date().toISOString(), name_id_filter: speaker || null, source: 'Synced Name ID profiles', profiles };
+      if (!profiles.length) { status.textContent = submitted ? 'No synced memories match a verified submission on or after Nov 28, 2026.' : 'No synced memory profile found. Terminal agents must have cloud sync enabled before their local memories appear here.'; return; }
+      const payload = { schema_version: 1, submitted_only: submitted, submitted_since: submitted ? submittedSince : null, exported_at: new Date().toISOString(), name_id_filter: speaker || null, source: 'Synced Name ID profiles', profiles };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const link = document.createElement('a'), url = URL.createObjectURL(blob);
-      const suffix = speaker ? speaker.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40) : submitted ? 'submitted' : 'all-users';
-      link.href = url; link.download = `agent-memories-${speaker && submitted ? 'submitted-' : ''}${suffix}-${new Date().toISOString().slice(0, 10)}.json`; link.click();
+      const suffix = speaker ? speaker.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40) : submitted ? 'submitted-since-2026-11-28' : 'all-users';
+      link.href = url; link.download = `agent-memories-${speaker && submitted ? 'submitted-since-2026-11-28-' : ''}${suffix}-${new Date().toISOString().slice(0, 10)}.json`; link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       status.textContent = `Downloaded memories for ${profiles.length} user(s), with shared, Sage, and Astra memories kept separate.`;
     } catch (error) { status.textContent = error.message || 'Could not download memories.'; }

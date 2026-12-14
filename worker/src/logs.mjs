@@ -41,6 +41,8 @@ export function validKey(given, expected) {
   let mismatch = 0; for (let i=0;i<given.length;i++) mismatch |= given.charCodeAt(i)^expected.charCodeAt(i);
   return mismatch === 0;
 }
+// Midnight on Nov 28, 2026 in America/Chicago (CST).
+const submittedSince = "2026-11-28T06:00:00.000Z";
 // Check the same signed survey receipts used by the host roster. Always
 // paginate over the original rows, including pages with no eligible names.
 async function submittedRows(env, rows, key) {
@@ -52,7 +54,10 @@ async function submittedRows(env, rows, key) {
     const statuses = await surveyStatuses(env.LOG_DB, env.SURVEY_SIGNING_KEY, batch);
     for (const name of batch) {
       const state = statuses.get(name)?.surveyStatus;
-      if (state === 'submitted') eligible.add(name);
+      if (state === 'submitted') {
+        const timestamp = Date.parse(statuses.get(name).surveySubmittedAt);
+        if (Number.isFinite(timestamp) && timestamp >= Date.parse(submittedSince)) eligible.add(name);
+      }
       else if (state !== 'not_submitted') return null;
     }
   }
@@ -77,7 +82,7 @@ export async function exportLogs(request, env, cors) {
     const submittedOnly = url.searchParams.get('submitted') === '1';
     const selected = submittedOnly ? await submittedRows(env, page, 'speaker_lower') : page;
     if (!selected) return json({ error: 'Survey submissions could not be verified. Check the survey signing key and receipt database.' }, 503, cors);
-    return json({ submittedOnly, turns: selected.map(row=>({ ...JSON.parse(row.payload), interrupted: Boolean(row.interrupted), received_at: row.received_at })), nextCursor: results.length>500 ? page.at(-1).id : null },200,cors);
+    return json({ submittedSince: submittedOnly ? submittedSince : null, submittedOnly, turns: selected.map(row=>({ ...JSON.parse(row.payload), interrupted: Boolean(row.interrupted), received_at: row.received_at })), nextCursor: results.length>500 ? page.at(-1).id : null },200,cors);
   } catch { return json({ error: 'Could not export logs.' },503,cors); }
 }
 
@@ -180,6 +185,6 @@ export async function exportMemories(request, env, cors) {
       const memories = Object.fromEntries(['shared', 'sage', 'astra', 'recentShared'].map(bucket => [bucket, Array.isArray(profile.memories?.[bucket]) ? profile.memories[bucket] : []]));
       return { name_id: row.name_id, updated_at: row.updated_at, version: Number(row.version), memories };
     });
-    return json({ submittedOnly, profiles, nextCursor: results.length > limit ? page.at(-1).name_id : null }, 200, cors);
+    return json({ submittedSince: submittedOnly ? submittedSince : null, submittedOnly, profiles, nextCursor: results.length > limit ? page.at(-1).name_id : null }, 200, cors);
   } catch { return json({ error: 'Could not export memories. Check the saved profiles and try again.' }, 503, cors); }
 }
