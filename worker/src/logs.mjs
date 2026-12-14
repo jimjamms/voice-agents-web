@@ -41,6 +41,24 @@ export function validKey(given, expected) {
   let mismatch = 0; for (let i=0;i<given.length;i++) mismatch |= given.charCodeAt(i)^expected.charCodeAt(i);
   return mismatch === 0;
 }
+// Check the same signed survey receipts used by the host roster. Always
+// paginate over the original rows, including pages with no eligible names.
+async function submittedRows(env, rows, key) {
+  if (!env.SURVEY_SIGNING_KEY) return null;
+  const names = [...new Set(rows.map(row => row[key]).filter(Boolean))];
+  const eligible = new Set();
+  for (let i = 0; i < names.length; i += 80) {
+    const batch = names.slice(i, i + 80);
+    const statuses = await surveyStatuses(env.LOG_DB, env.SURVEY_SIGNING_KEY, batch);
+    for (const name of batch) {
+      const state = statuses.get(name)?.surveyStatus;
+      if (state === 'submitted') eligible.add(name);
+      else if (state !== 'not_submitted') return null;
+    }
+  }
+  return rows.filter(row => eligible.has(row[key]));
+}
+
 export async function exportLogs(request, env, cors) {
   if (!env.LOG_ADMIN_KEY) return json({ error: 'Host export is not configured.' }, 503, cors);
   if (!validKey(request.headers.get('authorization')?.replace(/^Bearer /,''), env.LOG_ADMIN_KEY)) return json({ error: 'Invalid host key.' }, 401, cors);
@@ -49,14 +67,17 @@ export async function exportLogs(request, env, cors) {
   const speaker = (url.searchParams.get('speaker') || '').trim().toLowerCase();
   const participant = url.searchParams.get('participant') || '';
   if (!Number.isSafeInteger(cursor) || cursor < 0 || speaker.length > 40 || (participant && !id(participant))) return json({ error: 'Invalid log filter.' }, 400, cors);
-  let sql = 'SELECT id, received_at, payload, interrupted FROM chat_turns WHERE id > ?'; const params=[cursor];
+  let sql = 'SELECT id, received_at, payload, interrupted, speaker_lower FROM chat_turns WHERE id > ?'; const params=[cursor];
   if (speaker) { sql+=' AND speaker_lower = ?'; params.push(speaker); }
   if (participant) { sql+=' AND participant_id = ?'; params.push(participant); }
   sql+=' ORDER BY id LIMIT 501';
   try {
     const { results } = await env.LOG_DB.prepare(sql).bind(...params).all();
     const page=results.slice(0,500);
-    return json({ turns: page.map(row=>({ ...JSON.parse(row.payload), interrupted: Boolean(row.interrupted), received_at: row.received_at })), nextCursor: results.length>500 ? page.at(-1).id : null },200,cors);
+    const submittedOnly = url.searchParams.get('submitted') === '1';
+    const selected = submittedOnly ? await submittedRows(env, page, 'speaker_lower') : page;
+    if (!selected) return json({ error: 'Survey submissions could not be verified. Check the survey signing key and receipt database.' }, 503, cors);
+    return json({ submittedOnly, turns: selected.map(row=>({ ...JSON.parse(row.payload), interrupted: Boolean(row.interrupted), received_at: row.received_at })), nextCursor: results.length>500 ? page.at(-1).id : null },200,cors);
   } catch { return json({ error: 'Could not export logs.' },503,cors); }
 }
 
@@ -151,11 +172,14 @@ export async function exportMemories(request, env, cors) {
     sql += ' ORDER BY name_id LIMIT ?'; params.push(limit + 1);
     const { results } = await env.LOG_DB.prepare(sql).bind(...params).all();
     const page = results.slice(0, limit);
-    const profiles = page.map(row => {
+    const submittedOnly = url.searchParams.get('submitted') === '1';
+    const selected = submittedOnly ? await submittedRows(env, page, 'name_id') : page;
+    if (!selected) return json({ error: 'Survey submissions could not be verified. Check the survey signing key and receipt database.' }, 503, cors);
+    const profiles = selected.map(row => {
       const profile = JSON.parse(row.payload);
       const memories = Object.fromEntries(['shared', 'sage', 'astra', 'recentShared'].map(bucket => [bucket, Array.isArray(profile.memories?.[bucket]) ? profile.memories[bucket] : []]));
       return { name_id: row.name_id, updated_at: row.updated_at, version: Number(row.version), memories };
     });
-    return json({ profiles, nextCursor: results.length > limit ? page.at(-1).name_id : null }, 200, cors);
+    return json({ submittedOnly, profiles, nextCursor: results.length > limit ? page.at(-1).name_id : null }, 200, cors);
   } catch { return json({ error: 'Could not export memories. Check the saved profiles and try again.' }, 503, cors); }
 }

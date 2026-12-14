@@ -2,6 +2,12 @@
   const form=document.querySelector('#log-export'),button=document.querySelector('#export-logs'),status=document.querySelector('#export-status');
   const userForm = document.querySelector('#user-list-form'), userButton = document.querySelector('#load-users');
   const userRows = document.querySelector('#users-rows'), userStatus = document.querySelector('#users-status'), moreUsers = document.querySelector('#users-more');
+  const submittedFilter = document.querySelector('#submitted-only');
+  function verifyScope(data, submitted) {
+    if (submitted && data.submittedOnly !== true) {
+      throw new Error('The Worker does not support verified exports yet. Deploy the updated Worker before downloading.');
+    }
+  }
   const memoryButton = document.querySelector('#export-memories');
   const deleteStatus = document.querySelector('#delete-status');
   document.querySelector('#host-key').value = '';
@@ -31,21 +37,25 @@
     const base=window.VOICE_DEMO_CONFIG?.apiBaseUrl,key=document.querySelector('#host-key').value.trim(),speaker=document.querySelector('#log-speaker').value.trim();
     if(!base||!key){status.textContent='Enter your private host key and check the Worker URL.';return;}
     setHostBusy(true);
+    const submitted = submittedFilter.checked;
     try {
       const turns=[];let cursor=0;
       for(let page=0;page<100;page++){
         status.textContent=`Downloading… ${turns.length} turns collected.`;
         const url=new URL(`${base.replace(/\/$/,'')}/logs/export`);url.searchParams.set('cursor',cursor);
+        if (submitted) url.searchParams.set('submitted', '1');
         if(speaker)url.searchParams.set('speaker',speaker);
         const response=await fetch(url,{headers:{authorization:`Bearer ${key}`}});const data=await response.json();
         if(!response.ok)throw new Error(data.error||'Export failed.');
+        verifyScope(data, submitted);
         turns.push(...data.turns);
         if(data.nextCursor===null)break;
         if(!Number.isSafeInteger(data.nextCursor)||data.nextCursor<=cursor||page===99)throw new Error('Export is too large. Filter by tester name.');
         cursor=data.nextCursor;
       }
-      const blob=new Blob([JSON.stringify({exported_at:new Date().toISOString(),speaker_filter:speaker||null,turns},null,2)],{type:'application/json'});
-      const link=document.createElement('a'),url=URL.createObjectURL(blob);link.href=url;link.download=`chat-logs-${new Date().toISOString().slice(0,10)}.json`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+      if (submitted && !turns.length) { status.textContent = 'No chat logs match a verified survey submission.'; return; }
+      const blob=new Blob([JSON.stringify({exported_at:new Date().toISOString(),submitted_only:submitted,speaker_filter:speaker||null,turns},null,2)],{type:'application/json'});
+      const link=document.createElement('a'),url=URL.createObjectURL(blob);link.href=url;link.download=`chat-logs-${submitted ? 'submitted-' : ''}${new Date().toISOString().slice(0,10)}.json`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
       status.textContent=`Downloaded ${turns.length} turns.`;
     } catch(error){status.textContent=error.message||'Could not download logs.';}
     finally {setHostBusy(false);}
@@ -55,15 +65,18 @@
     const keyInput = document.querySelector('#host-key'), key = keyInput.value.trim(), base = window.VOICE_DEMO_CONFIG?.apiBaseUrl;
     if (!key || !base) { status.textContent = 'Enter your private host key above to download memories.'; keyInput.focus(); return; }
     setHostBusy(true);
+    const submitted = submittedFilter.checked;
     try {
       const profiles = [], cursors = new Set(); let cursor = '', size = 0;
       for (let page = 0; page < 100; page++) {
         status.textContent = `Downloading memories… ${profiles.length} users collected.`;
         const url = new URL(`${base.replace(/\/$/, '')}/memories/export`);
+        if (submitted) url.searchParams.set('submitted', '1');
         if (speaker) url.searchParams.set('speaker', speaker);
         if (cursor) url.searchParams.set('cursor', cursor);
         const response = await fetch(url, { headers: { authorization: `Bearer ${key}` } });
         const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Memory export failed.');
+        verifyScope(data, submitted);
         if (!Array.isArray(data.profiles)) throw new Error('Invalid memory export.');
         size += JSON.stringify(data.profiles).length;
         if (size > 25_000_000) throw new Error('Memory export is too large. Choose one Name ID to download.');
@@ -72,12 +85,12 @@
         if (typeof data.nextCursor !== 'string' || !data.nextCursor || cursors.has(data.nextCursor) || page === 99) throw new Error('Memory export is too large. Choose one Name ID to download.');
         cursors.add(data.nextCursor); cursor = data.nextCursor;
       }
-      if (!profiles.length) { status.textContent = 'No synced memory profile found. Terminal agents must have cloud sync enabled before their local memories appear here.'; return; }
-      const payload = { schema_version: 1, exported_at: new Date().toISOString(), name_id_filter: speaker || null, source: 'Synced Name ID profiles', profiles };
+      if (!profiles.length) { status.textContent = submitted ? 'No synced memories match a verified survey submission.' : 'No synced memory profile found. Terminal agents must have cloud sync enabled before their local memories appear here.'; return; }
+      const payload = { schema_version: 1, submitted_only: submitted, exported_at: new Date().toISOString(), name_id_filter: speaker || null, source: 'Synced Name ID profiles', profiles };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const link = document.createElement('a'), url = URL.createObjectURL(blob);
-      const suffix = speaker ? speaker.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40) : 'all-users';
-      link.href = url; link.download = `agent-memories-${suffix}-${new Date().toISOString().slice(0, 10)}.json`; link.click();
+      const suffix = speaker ? speaker.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40) : submitted ? 'submitted' : 'all-users';
+      link.href = url; link.download = `agent-memories-${speaker && submitted ? 'submitted-' : ''}${suffix}-${new Date().toISOString().slice(0, 10)}.json`; link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       status.textContent = `Downloaded memories for ${profiles.length} user(s), with shared, Sage, and Astra memories kept separate.`;
     } catch (error) { status.textContent = error.message || 'Could not download memories.'; }
@@ -111,6 +124,7 @@
     finally { deleting = false; setHostBusy(false); }
   }
   function setHostBusy(busy) {
+    submittedFilter.disabled = busy;
     button.disabled = memoryButton.disabled = userButton.disabled = moreUsers.disabled = busy;
     rowActionButtons.forEach(control => { control.disabled = busy; });
   }
